@@ -1,0 +1,96 @@
+Here’s a structured summary of the discussion:
+
+1. Future Data Ingestion Architecture
+The future-state architecture is fully cloud-based.
+New data ingestion tool will:
+Read inbound files/data from sources such as SFTP.
+Land the raw/source data directly into the Bronze layer in the cloud.
+Cloud compute will process Bronze → Silver → Gold.
+A Change Data Capture (CDC) capability is also being considered for the future ingestion platform.
+The exact timing of the new ingestion/CDC platform is still uncertain, potentially early/mid next year, although there are efforts to accelerate it.
+2. Current / Near-Term Approach — Hybrid
+For now, the team will not wait for the future cloud ingestion platform.
+
+The agreed approach is:
+
+Continue using the existing Hadoop/Hive and ingestion processes.
+Source data will be extracted using the existing managed pipeline.
+Instead of stopping at the current Hadoop process, the data will be placed into the landing zone for the ingestion framework.
+The existing ingestion framework will process it into the Refined/Bronze layer.
+From there, the team will build the required Silver and Gold data in Snowflake/cloud.
+This keeps the implementation aligned with what other teams are currently doing.
+
+3. Important Architecture Principle
+The key principle discussed was:
+
+Any new data brought into the platform should go through Bronze → Silver → Gold.
+
+Bronze is essentially the platform’s historical copy of the source data.
+
+Benefits:
+
+Maintains data history
+Provides traceability/auditability
+Allows the team to determine what was actually received from the source at a particular point in time
+Protects against source systems that overwrite/update data in place
+4. Existing Database → Platform Use Case
+One use case involves data currently stored in a SQL Server database associated with the call-center system.
+
+There are approximately 40–45 tables in the source system.
+Only a subset of those tables is required for this project.
+An existing process already extracts the required tables and puts them into Hadoop.
+Rather than creating an entirely new ingestion mechanism, the recommendation is to reuse that existing extraction process.
+The extracted data would be sent into the ingestion framework’s landing zone and then processed downstream.
+5. Incremental Data Processing
+For daily/incremental data:
+
+Example:
+
+Existing source: 1,000 records
+Today: 100 new/changed records
+The ingestion framework would:
+
+Land the 100 new records in a new partition
+Process those records into the Refined/Bronze layer
+The Silver transformation would process the new records and determine:
+Which are brand-new records
+Which correspond to existing records
+For example:
+
+90 new records → insert
+10 existing records → update
+If business requirements require historical tracking, use Type 2/SCD history for those 10 records.
+6. Silver Layer / Data Architecture
+Before creating Silver tables:
+
+Data architects need to review/model the tables.
+Source table and column names may need to be changed to align with the Enterprise Data Model and naming standards.
+This provides consistency across the data warehouse/platform.
+So the conceptual flow is:
+
+Source → Existing Extraction → Landing Zone → Ingestion Framework → Refined/Bronze → Silver → Gold
+
+7. Large Weekly Files / Other Business Case
+Another use case involves large files coming through Clara/Cria Bridge (the exact product/system name may need confirmation).
+
+Characteristics:
+
+Very large-volume data
+Historical data going back to around 2018
+Files are sent weekly
+The files are essentially full/latest copies rather than small incremental files
+Current process overwrites the corresponding Hive tables weekly
+A key open question is how to handle:
+
+Resent files
+Corrected source data
+Duplicate/replacement records
+Historical/audit requirements
+The agreed architectural answer is still to land each received file/data set in Bronze, allowing the platform to preserve what was received. Silver processing can then determine whether records should be inserted, updated, or historically tracked.
+
+8. Future Migration
+Once the new cloud ingestion + CDC platform becomes available:
+
+Existing extraction process → New ingestion/CDC tool → Cloud Bronze → Cloud Compute → Silver → Gold
+
+The current hybrid implementation can then be migrated as part of the broader platform migration rather than rebuilt from scratch.
